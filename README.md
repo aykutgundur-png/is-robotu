@@ -51,7 +51,7 @@ Token boşsa tarama yine çalışır, sadece uyarı loglanır.
 
 ## Panel
 
-Adres: http://localhost:8765 (yalnızca bu bilgisayardan erişilir).
+Adres: http://localhost:8770 (yalnızca bu bilgisayardan erişilir).
 
 - **Başvuru Bekleyenler**: yeni ilanlar. Her ilan için başlık, açıklama, kaynak site ve **CV İndir** düğmesi (ilana göre uyarlanmış ATS uyumlu PDF) bulunur.
 - **Başvurulanlar**: **Başvurdum** düğmesine bastığınız ilanlar buraya geçer ve "başvuruldu" durumunda tutulur.

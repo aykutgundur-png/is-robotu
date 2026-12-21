@@ -121,4 +121,4 @@ def create_app(db_path=None, cv_path=None, config_path=None) -> Flask:
 
 
 if __name__ == "__main__":
-    create_app().run(host="127.0.0.1", port=8765)
+    create_app().run(host="127.0.0.1", port=8770)

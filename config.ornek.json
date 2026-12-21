@@ -7,5 +7,5 @@
   "sources": {"linkedin": true, "kariyernet": true, "indeed": true, "linkedin_posts": false},
   "linkedin_cookie": "",
   "telegram": {"token": "", "chat_id": ""},
-  "panel_url": "http://localhost:8765"
+  "panel_url": "http://localhost:8770"
 }

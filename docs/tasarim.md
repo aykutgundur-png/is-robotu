@@ -7,7 +7,7 @@ CV'ye uygun ilanları kaçırmadan, her ilana özel ATS uyumlu CV ile hızlıca 
 - Günde 4 tarama (09:00, 13:00, 17:00, 21:00 – Windows Görev Zamanlayıcı), her taramada en fazla 25 ilan.
 - Kaynaklar: LinkedIn iş ilanları (herkese açık), Kariyer.net, Indeed, LinkedIn "hiring" gönderileri (opsiyonel, varsayılan kapalı – giriş gerektirir, hesap riski kullanıcıda).
 - CV'ye uyumluluk puanı (anahtar kelime eşleşmesi); eşik altı ilanlar alınmaz; daha önce görülmüş ilan tekrar eklenmez.
-- Panel (`http://localhost:8765`) üç sekme:
+- Panel (`http://localhost:8770`) üç sekme:
   1. Başvuru Bekleyenler – başlık, açıklama, site, kalan süre, CV PDF indir, "Başvurdum".
   2. Başvurulanlar – durum "Başvuruldu".
   3. Başvurulmayanlar – 72 saat içinde başvurulmayanlar otomatik buraya taşınır.
