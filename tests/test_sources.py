@@ -235,3 +235,13 @@ def test_run_sources_passes_seen_only_to_fetchers_accepting_it():
     marker = lambda u: False  # noqa: E731
     run_sources(cfg, fetchers={"linkedin": li, "indeed": ind}, seen=marker)
     assert got["seen"] is marker
+
+
+def test_kariyernet_parse_search_real_fixture():
+    from robot.sources.kariyernet import parse_search as kp
+    jobs = kp(read("kariyernet_search.html"))
+    assert len(jobs) >= 10
+    for j in jobs[:5]:
+        assert "Tam zamanlı" not in j["title"] and " gün" not in j["title"]
+    assert sum(bool(j["company"]) for j in jobs) >= len(jobs) * 0.8
+    assert sum(bool(j["location"]) for j in jobs) >= len(jobs) * 0.8

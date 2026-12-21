@@ -6,15 +6,21 @@ from bs4 import BeautifulSoup
 from .base import check_blocked, http_get
 
 
+def _text(node) -> str:
+    return " ".join(node.get_text(" ", strip=True).split()) if node else ""
+
+
 def parse_search(html: str) -> list[dict]:
     jobs, seen = [], set()
     for a in BeautifulSoup(html, "html.parser").select('a[href*="/is-ilani/"]'):
         url = urljoin("https://www.kariyer.net", a["href"]).split("?")[0]
-        title = " ".join(a.get_text(" ", strip=True).split())
+        title = _text(a.select_one('[data-test="ad-card-title"]')) or _text(a)
         if title and url not in seen:
             seen.add(url)
-            jobs.append({"title": title, "company": "", "location": "", "description": "",
-                         "url": url, "source": "kariyernet"})
+            jobs.append({"title": title,
+                         "company": _text(a.select_one('[data-test="subtitle"]')),
+                         "location": _text(a.select_one('[data-test="location"]')),
+                         "description": "", "url": url, "source": "kariyernet"})
     return jobs
 
 

@@ -30,8 +30,8 @@ Kendi bilgilerinizle doldurun (örnek: `cv.ornek.json`). Alanlar:
 ## config.json
 
 - `keywords`: aranacak anahtar kelimeler.
-- `location`: arama konumu.
-- `min_score`: bu puanın altındaki ilanlar listelenmez (varsayılan 20).
+- `location`: arama konumu. Konum için LinkedIn'in tanıdığı biçimi kullanın, örn. 'Istanbul, Türkiye' veya 'Türkiye'.
+- `min_score`: bu puanın altındaki ilanlar listelenmez (örnek yapılandırmada 10; açıklaması olmayan ilanlar yalnızca başlıktan puanlandığı için düşük çıkar).
 - `max_per_run`: tarama başına en fazla yeni ilan (25).
 - `sources`: `linkedin`, `kariyernet`, `indeed`, `linkedin_posts` için açma/kapama.
 - `hours_to_expire`: bekleme süresi (72 saat).

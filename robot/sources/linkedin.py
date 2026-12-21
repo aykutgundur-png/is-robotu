@@ -69,7 +69,7 @@ def fetch(query: str, location: str, limit: int,
             urls.add(job["url"])
             jobs.append(job)
         start += 10
-        time.sleep(1.5)
+        time.sleep(3)
     jobs = jobs[:limit]
     for job in jobs:
         job_id = job["url"].rstrip("/").rsplit("/", 1)[-1]
@@ -81,5 +81,5 @@ def fetch(query: str, location: str, limit: int,
             raise SourceBlocked("linkedin", e.reason, partial=jobs)
         except Exception:
             job["description"] = ""
-        time.sleep(1.5)
+        time.sleep(3)
     return jobs

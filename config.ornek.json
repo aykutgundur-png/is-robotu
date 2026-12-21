@@ -1,8 +1,8 @@
 {
   "keywords": ["python", "yazılım", "developer"],
-  "location": "İstanbul",
+  "location": "Istanbul, Türkiye",
   "max_per_run": 25,
-  "min_score": 20,
+  "min_score": 10,
   "hours_to_expire": 72,
   "sources": {"linkedin": true, "kariyernet": true, "indeed": true, "linkedin_posts": false},
   "linkedin_cookie": "",
