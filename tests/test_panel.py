@@ -155,3 +155,11 @@ def test_bad_hours_to_expire_falls_back(env, tmp_path):
     cfg.write_text(json.dumps({"hours_to_expire": "abc"}), encoding="utf-8")
     app = create_app(db_path=env["db"], cv_path=env["cv"], config_path=cfg)
     assert app.test_client().get("/").status_code == 200
+
+
+def test_pending_and_missed_sorted_by_score(env):
+    add(env, job("https://x.com/low", title="Dusuk Puanli", score=12.0, hours_ago=1))
+    add(env, job("https://x.com/high", title="Yuksek Puanli", score=80.0, hours_ago=5))
+    add(env, job("https://x.com/mid", title="Orta Puanli", score=40.0, hours_ago=3))
+    html = env["client"].get("/").get_data(as_text=True)
+    assert html.index("Yuksek Puanli") < html.index("Orta Puanli") < html.index("Dusuk Puanli")

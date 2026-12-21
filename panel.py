@@ -84,6 +84,10 @@ def create_app(db_path=None, cv_path=None, config_path=None) -> Flask:
         store.expire(datetime.now(timezone.utc), hours)
         lists = {status: [decorate(j, hours) for j in store.list(status)]
                  for status in ("bekliyor", "basvuruldu", "basvurulmadi")}
+        # Bekleyen ve kacirilan ilanlar uyum puanina gore (yuksekten dusuge);
+        # esit puanda store.list'in en-yeni-once sirasi korunur (stable sort).
+        for status in ("bekliyor", "basvurulmadi"):
+            lists[status].sort(key=lambda j: j.get("score") or 0, reverse=True)
         return render_template("index.html", pending=lists["bekliyor"],
                                applied=lists["basvuruldu"],
                                missed=lists["basvurulmadi"], hours=hours)
