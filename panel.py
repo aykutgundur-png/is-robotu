@@ -5,7 +5,7 @@ import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
-from flask import Flask, Response, abort, jsonify, render_template
+from flask import Flask, Response, abort, jsonify, render_template, request
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -21,6 +21,7 @@ SOURCES = {
 }
 TURKISH = str.maketrans("ğüşıöçĞÜŞİÖÇ", "gusiocGUSIOC")
 PREVIEW_CHARS = 400
+LOCAL_ORIGIN = re.compile(r"^http://(localhost|127\.0\.0\.1)(:\d+)?$")
 
 
 def safe_filename(company: str, title: str) -> str:
@@ -55,7 +56,10 @@ def create_app(db_path=None, cv_path=None, config_path=None) -> Flask:
 
     def hours_to_expire() -> int:
         config = _read_json(config_path) or {}
-        return int(config.get("hours_to_expire", 72))
+        try:
+            return int(config.get("hours_to_expire", 72))
+        except (TypeError, ValueError):
+            return 72
 
     def decorate(job: dict, hours: int) -> dict:
         description = job.get("description") or ""
@@ -86,6 +90,11 @@ def create_app(db_path=None, cv_path=None, config_path=None) -> Flask:
 
     @app.post("/api/apply/<int:job_id>")
     def apply(job_id: int):
+        origin = request.headers.get("Origin")
+        if origin is not None and not LOCAL_ORIGIN.match(origin):
+            return jsonify(ok=False), 403
+        if request.headers.get("X-Requested-With") != "IsRobotu":
+            return jsonify(ok=False), 403
         store = Store(db_path)
         if store.get(job_id) is None:
             return jsonify(ok=False), 404

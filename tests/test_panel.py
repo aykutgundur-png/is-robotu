@@ -17,6 +17,9 @@ CV = {
 }
 
 
+H = {"X-Requested-With": "IsRobotu"}
+
+
 def iso(hours_ago: float) -> str:
     return (datetime.now(timezone.utc) - timedelta(hours=hours_ago)).isoformat()
 
@@ -57,7 +60,7 @@ def test_index_shows_three_tabs(env):
 
 def test_apply_moves_job_to_applied(env):
     job_id = add(env, job("https://www.linkedin.com/jobs/view/1"))
-    resp = env["client"].post(f"/api/apply/{job_id}")
+    resp = env["client"].post(f"/api/apply/{job_id}", headers=H)
     assert resp.status_code == 200
     assert resp.get_json() == {"ok": True}
     store = Store(env["db"])
@@ -67,13 +70,13 @@ def test_apply_moves_job_to_applied(env):
     html = env["client"].get("/").get_data(as_text=True)
     assert "Başvuruldu" in html
 
-    again = env["client"].post(f"/api/apply/{job_id}")
+    again = env["client"].post(f"/api/apply/{job_id}", headers=H)
     assert again.status_code == 409
     assert again.get_json() == {"ok": False}
 
 
 def test_apply_missing_job_404(env):
-    resp = env["client"].post("/api/apply/999")
+    resp = env["client"].post("/api/apply/999", headers=H)
     assert resp.status_code == 404
     assert resp.get_json() == {"ok": False}
 
@@ -123,3 +126,32 @@ def test_description_html_is_escaped(env):
 def test_safe_filename_transliterates_turkish():
     assert safe_filename("Çağrı Şirketi", "Yazılım Müh./İş") == \
         "CV_Cagri_Sirketi_Yazilim_Muh__Is.pdf"
+
+
+def test_apply_requires_custom_header(env):
+    job_id = add(env, job("https://www.linkedin.com/jobs/view/7"))
+    assert env["client"].post(f"/api/apply/{job_id}").status_code == 403
+    assert Store(env["db"]).list("basvuruldu") == []
+
+
+def test_apply_rejects_foreign_origin(env):
+    job_id = add(env, job("https://www.linkedin.com/jobs/view/8"))
+    resp = env["client"].post(f"/api/apply/{job_id}",
+                              headers={**H, "Origin": "http://evil.example"})
+    assert resp.status_code == 403
+    assert Store(env["db"]).list("basvuruldu") == []
+
+
+@pytest.mark.parametrize("origin", ["http://127.0.0.1:8765", "http://localhost:8765",
+                                    "http://localhost:5000"])
+def test_apply_accepts_local_origin(env, origin):
+    job_id = add(env, job("https://www.linkedin.com/jobs/view/9"))
+    resp = env["client"].post(f"/api/apply/{job_id}", headers={**H, "Origin": origin})
+    assert resp.status_code == 200
+
+
+def test_bad_hours_to_expire_falls_back(env, tmp_path):
+    cfg = tmp_path / "bad.json"
+    cfg.write_text(json.dumps({"hours_to_expire": "abc"}), encoding="utf-8")
+    app = create_app(db_path=env["db"], cv_path=env["cv"], config_path=cfg)
+    assert app.test_client().get("/").status_code == 200

@@ -79,7 +79,7 @@
   function apply(btn) {
     var card = btn.closest(".card");
     btn.disabled = true;
-    fetch("/api/apply/" + card.dataset.id, { method: "POST" })
+    fetch("/api/apply/" + card.dataset.id, { method: "POST", headers: { "X-Requested-With": "IsRobotu" } })
       .then(function (resp) {
         return resp.json().then(function (data) { return { status: resp.status, data: data }; });
       })

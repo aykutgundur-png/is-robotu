@@ -107,7 +107,7 @@ def _patch_linkedin(monkeypatch, handler):
 def test_linkedin_fetch_pagination_limit_and_detail_fallback(monkeypatch):
     def handler(url, timeout=20):
         if "seeMoreJobPostings" in url:
-            start = int(url.rsplit("start=", 1)[1])
+            start = int(url.split("start=", 1)[1].split("&")[0])
             return 200, "".join(_card(start + k) for k in range(1, 11))
         if url.endswith("/3"):
             raise TimeoutError("x")
@@ -173,3 +173,65 @@ def test_run_sources_keeps_partial_and_keyword_semantics():
     assert calls["indeed"] == ["a", "b", "c"]
     assert sorted(j["url"] for j in jobs) == ["https://i/b", "https://i/c", "https://p/1"]
     assert len(errors) == 2 and errors[0].startswith("linkedin: erişim")
+
+
+def test_linkedin_search_url_last_24h_newest_first(monkeypatch):
+    urls = []
+
+    def handler(url, timeout=20):
+        urls.append(url)
+        return 200, ""
+
+    li = _patch_linkedin(monkeypatch, handler)
+    li.fetch("python", "x", 5)
+    assert "f_TPR=r86400" in urls[0] and "sortBy=DD" in urls[0]
+
+
+def test_linkedin_fetch_skips_seen_before_detail_and_counts_unseen(monkeypatch):
+    detail_ids = []
+
+    def handler(url, timeout=20):
+        if "seeMoreJobPostings" in url:
+            start = int(url.split("start=", 1)[1].split("&")[0])
+            return 200, "".join(_card(start + k) for k in range(1, 11))
+        detail_ids.append(url.rsplit("/", 1)[-1])
+        return 200, '<div class="show-more-less-html__markup">D</div>'
+
+    li = _patch_linkedin(monkeypatch, handler)
+    seen_ids = set(range(1, 16))
+    jobs = li.fetch("python", "x", 3,
+                    seen=lambda u: int(u.rstrip("/").rsplit("/", 1)[-1]) in seen_ids)
+    assert [j["url"].rstrip("/").rsplit("/", 1)[-1] for j in jobs] == ["16", "17", "18"]
+    assert detail_ids == ["16", "17", "18"]
+
+
+def test_linkedin_fetch_stops_after_ten_pages(monkeypatch):
+    pages = []
+
+    def handler(url, timeout=20):
+        if "seeMoreJobPostings" in url:
+            start = int(url.split("start=", 1)[1].split("&")[0])
+            pages.append(start)
+            return 200, "".join(_card(start + k) for k in range(1, 11))
+        return 200, ""
+
+    li = _patch_linkedin(monkeypatch, handler)
+    jobs = li.fetch("python", "x", 5, seen=lambda u: True)
+    assert jobs == [] and len(pages) == 10
+
+
+def test_run_sources_passes_seen_only_to_fetchers_accepting_it():
+    cfg = {"keywords": ["a"], "location": "", "max_per_run": 5,
+           "sources": {"linkedin": True, "indeed": True}}
+    got = {}
+
+    def li(q, loc, limit, seen=None):
+        got["seen"] = seen
+        return []
+
+    def ind(q, loc, limit):
+        return []
+
+    marker = lambda u: False  # noqa: E731
+    run_sources(cfg, fetchers={"linkedin": li, "indeed": ind}, seen=marker)
+    assert got["seen"] is marker

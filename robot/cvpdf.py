@@ -32,9 +32,9 @@ def tailor(cv: dict, job: dict) -> dict:
             key=lambda b: -len(tokenize(b) & job_tokens),
         )
     title = (job.get("title") or "").strip()
-    if title:
+    summary = out.get("summary", "")
+    if title and summary:
         prefix = f"{title} pozisyonu için: "
-        summary = out.get("summary", "")
         if not summary.startswith(prefix):
             out["summary"] = prefix + summary
     return out
@@ -78,7 +78,9 @@ def render_pdf(tailored: dict) -> bytes:
     if tailored.get("experience"):
         heading("DENEYİM")
         for exp in tailored["experience"]:
-            line(f"{exp.get('title', '')} - {exp.get('company', '')}", bold=True)
+            head = " - ".join(x for x in (exp.get("title"), exp.get("company")) if x)
+            if head:
+                line(head, bold=True)
             period = " - ".join(x for x in (exp.get("start"), exp.get("end")) if x)
             if period:
                 line(period, gray=True)
@@ -88,7 +90,11 @@ def render_pdf(tailored: dict) -> bytes:
     if tailored.get("education"):
         heading("EĞİTİM")
         for ed in tailored["education"]:
-            line(f"{ed.get('school', '')} - {ed.get('degree', '')}, {ed.get('year', '')}")
+            text = ", ".join(x for x in (
+                " - ".join(y for y in (ed.get("school"), ed.get("degree")) if y),
+                ed.get("year")) if x)
+            if text:
+                line(text)
     if tailored.get("languages"):
         heading("DİLLER")
         line(", ".join(tailored["languages"]))

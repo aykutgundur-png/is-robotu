@@ -9,13 +9,13 @@ def run_scan(config: dict, cv: dict, store, now: datetime | None = None,
              fetchers: dict | None = None) -> dict:
     now = now or datetime.now(timezone.utc)
     expired = store.expire(now, config.get("hours_to_expire", 72))
-    jobs, errors = run_sources(config, fetchers)
+    jobs, errors = run_sources(config, fetchers, seen=store.seen)
 
     scored = []
     for j in jobs:
         if store.seen(j["url"]):
             continue
-        s = match_score(j, cv, config["keywords"])
+        s = match_score(j, cv, config.get("keywords", []))
         if s >= config.get("min_score", 20):
             scored.append((s, j))
     scored.sort(key=lambda p: p[0], reverse=True)
@@ -26,6 +26,11 @@ def run_scan(config: dict, cv: dict, store, now: datetime | None = None,
             added.append({"title": j.get("title", ""), "company": j.get("company", ""),
                           "source": j.get("source", ""), "score": s})
     return {"new": len(added), "expired": expired, "errors": errors, "top": added[:5]}
+
+
+def is_sample_cv(cv: dict, sample: dict | None) -> bool:
+    name = (cv or {}).get("name")
+    return bool(sample) and bool(name) and name == sample.get("name")
 
 
 def format_message(summary: dict, panel_url: str) -> str:
@@ -39,5 +44,7 @@ def format_message(summary: dict, panel_url: str) -> str:
     if summary.get("errors"):
         lines.append("⚠️ Sorunlar:")
         lines.extend(summary["errors"])
+    if summary.get("sample_cv"):
+        lines.append("ℹ️ cv.json hâlâ örnek CV — lütfen kendi bilgilerinle doldur.")
     lines.append(f"🔗 Panel: {panel_url}")
     return "\n".join(lines)

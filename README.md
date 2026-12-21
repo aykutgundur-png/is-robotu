@@ -65,6 +65,8 @@ Daha önce görülen ilan (hangi durumda olursa olsun) tekrar eklenmez.
 - **LinkedIn "hiring" gönderileri** giriş gerektirir ve hesap güvenliği nedeniyle bilerek otomatikleştirilmemiştir (`linkedin_posts` varsayılan kapalı).
 - LinkedIn zaman zaman istekleri sınırlayabilir (rate limit); sonraki taramada tekrar denenir.
 - Taramalar için bilgisayarın açık olması gerekir. Kapalıysa görev, bilgisayar açılınca bir kez telafi edilir (`StartWhenAvailable`).
+- Zamanlanmış görevler yalnızca Windows'ta oturum açıkken çalışır; kaçırılan taramalar bir sonraki oturum açılışında telafi edilir (`StartWhenAvailable`).
+- LinkedIn araması artık son 24 saatin ilanlarını en yeniden eskiye doğru çeker; daha önce görülen ilanlar detay çekilmeden atlanır.
 
 ## Elle deneme
 

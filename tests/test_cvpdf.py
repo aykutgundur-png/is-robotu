@@ -45,3 +45,32 @@ def test_pdf_turkish_characters():
     data = render_pdf(tailor(cv, JOB))
     assert isinstance(data, bytes)
     assert data.startswith(b"%PDF")
+
+
+def test_empty_summary_stays_empty_and_skips_section():
+    cv = load_cv()
+    cv["summary"] = ""
+    t = tailor(cv, JOB)
+    assert t["summary"] == ""
+    assert render_pdf(t).startswith(b"%PDF")
+
+
+def test_render_pdf_skips_empty_parts(monkeypatch):
+    import robot.cvpdf as cp
+    lines = []
+    orig = cp.FPDF.multi_cell
+
+    def spy(self, w, h=None, text="", *a, **k):
+        lines.append(text)
+        return orig(self, w, h, text, *a, **k)
+    monkeypatch.setattr(cp.FPDF, "multi_cell", spy)
+    cv = load_cv()
+    cv["summary"] = ""
+    cv["experience"] = [{"title": "Geliştirici", "company": "", "start": "", "end": "",
+                         "bullets": []}]
+    cv["education"] = [{"school": "Ege", "degree": "", "year": ""},
+                       {"school": "", "degree": "", "year": "2020"}]
+    render_pdf(tailor(cv, JOB))
+    assert "Geliştirici" in lines and "Ege" in lines and "2020" in lines
+    assert not any(l.endswith(" - ") or l.endswith(", ") or l.startswith(" - ") for l in lines)
+    assert "ÖZET" not in lines
