@@ -72,3 +72,104 @@ def test_run_sources_generic_exception_and_posts_skipped():
 
     jobs, errors = run_sources(cfg, fetchers={"linkedin": boom, "linkedin_posts": boom})
     assert jobs == [] and len(errors) == 1 and errors[0].startswith("linkedin:")
+
+
+def test_kariyernet_parse_search():
+    from robot.sources.kariyernet import parse_search as kp
+    html = ('<a href="/is-ilani/abc-123?x=1">  Python  Developer </a>'
+            '<a href="/is-ilani/abc-123?y=2">Python Developer</a><a href="/hakkimizda">x</a>')
+    jobs = kp(html)
+    assert len(jobs) == 1
+    assert jobs[0]["url"] == "https://www.kariyer.net/is-ilani/abc-123"
+    assert jobs[0]["title"] == "Python Developer" and jobs[0]["source"] == "kariyernet"
+
+
+def test_indeed_parse_search():
+    from robot.sources.indeed import parse_search as ip
+    jobs = ip('<a data-jk="k1"><h2 class="jobTitle">Yazılım Uzmanı</h2></a><a data-jk="k1">dup</a>')
+    assert len(jobs) == 1
+    assert jobs[0]["url"] == "https://tr.indeed.com/viewjob?jk=k1"
+    assert jobs[0]["title"] == "Yazılım Uzmanı"
+
+
+def _card(i):
+    return (f'<li><div class="base-card" data-entity-urn="urn:li:jobPosting:{i}">'
+            f'<h3 class="base-search-card__title">Job {i}</h3></div></li>')
+
+
+def _patch_linkedin(monkeypatch, handler):
+    from robot.sources import linkedin
+    monkeypatch.setattr(linkedin, "http_get", handler)
+    monkeypatch.setattr(linkedin.time, "sleep", lambda s: None)
+    return linkedin
+
+
+def test_linkedin_fetch_pagination_limit_and_detail_fallback(monkeypatch):
+    def handler(url, timeout=20):
+        if "seeMoreJobPostings" in url:
+            start = int(url.rsplit("start=", 1)[1])
+            return 200, "".join(_card(start + k) for k in range(1, 11))
+        if url.endswith("/3"):
+            raise TimeoutError("x")
+        return 200, '<div class="show-more-less-html__markup">Açıklama</div>'
+
+    li = _patch_linkedin(monkeypatch, handler)
+    jobs = li.fetch("python", "İstanbul", 12)
+    assert len(jobs) == 12
+    assert jobs[0]["description"] == "Açıklama"
+    assert jobs[2]["description"] == ""
+
+
+def test_linkedin_fetch_detail_blocked_gives_partial(monkeypatch):
+    def handler(url, timeout=20):
+        if "seeMoreJobPostings" in url:
+            return 200, "".join(_card(k) for k in range(1, 4))
+        if url.endswith("/2"):
+            return 429, ""
+        return 200, '<div class="show-more-less-html__markup">D</div>'
+
+    li = _patch_linkedin(monkeypatch, handler)
+    with pytest.raises(SourceBlocked) as e:
+        li.fetch("python", "x", 3)
+    assert len(e.value.partial) == 3 and e.value.partial[0]["description"] == "D"
+
+
+def test_linkedin_fetch_later_page_failure_gives_partial(monkeypatch):
+    def handler(url, timeout=20):
+        if "start=0" in url:
+            return 200, "".join(_card(k) for k in range(1, 11))
+        return 403, ""
+
+    li = _patch_linkedin(monkeypatch, handler)
+    with pytest.raises(SourceBlocked) as e:
+        li.fetch("python", "x", 25)
+    assert len(e.value.partial) == 10
+
+
+def test_linkedin_fetch_first_page_failure_no_partial(monkeypatch):
+    li = _patch_linkedin(monkeypatch, lambda url, timeout=20: (403, ""))
+    with pytest.raises(SourceBlocked) as e:
+        li.fetch("python", "x", 5)
+    assert e.value.partial is None
+
+
+def test_run_sources_keeps_partial_and_keyword_semantics():
+    cfg = {"keywords": ["a", "b", "c"], "location": "", "max_per_run": 5,
+           "sources": {"linkedin": True, "indeed": True}}
+    calls = {"linkedin": [], "indeed": []}
+
+    def li(q, loc, limit):
+        calls["linkedin"].append(q)
+        raise SourceBlocked("linkedin", "erişim engellendi (HTTP 429)", partial=[_job("https://p/1", "linkedin")])
+
+    def ind(q, loc, limit):
+        calls["indeed"].append(q)
+        if q == "a":
+            raise ValueError("bozuk")
+        return [_job(f"https://i/{q}", "indeed")]
+
+    jobs, errors = run_sources(cfg, fetchers={"linkedin": li, "indeed": ind})
+    assert calls["linkedin"] == ["a"]
+    assert calls["indeed"] == ["a", "b", "c"]
+    assert sorted(j["url"] for j in jobs) == ["https://i/b", "https://i/c", "https://p/1"]
+    assert len(errors) == 2 and errors[0].startswith("linkedin: erişim")

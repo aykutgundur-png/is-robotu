@@ -5,7 +5,7 @@ from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
 
-from .base import check_blocked, http_get
+from .base import SourceBlocked, check_blocked, http_get
 
 SEARCH = ("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
           "?keywords={q}&location={loc}&start={start}")
@@ -44,8 +44,14 @@ def fetch(query: str, location: str, limit: int) -> list[dict]:
     jobs: list[dict] = []
     start = 0
     while len(jobs) < limit:
-        status, html = http_get(SEARCH.format(q=quote_plus(query), loc=quote_plus(location), start=start))
-        check_blocked(status, html, "linkedin")
+        try:
+            status, html = http_get(SEARCH.format(q=quote_plus(query), loc=quote_plus(location), start=start))
+            check_blocked(status, html, "linkedin")
+        except Exception as e:
+            if not jobs:
+                raise
+            reason = e.reason if isinstance(e, SourceBlocked) else f"hata ({type(e).__name__}: {e})"
+            raise SourceBlocked("linkedin", reason, partial=jobs[:limit])
         page = parse_search(html)
         if not page:
             break
@@ -59,6 +65,8 @@ def fetch(query: str, location: str, limit: int) -> list[dict]:
             status, html = http_get(DETAIL.format(id=job_id))
             check_blocked(status, html, "linkedin")
             job["description"] = parse_detail(html)
+        except SourceBlocked as e:
+            raise SourceBlocked("linkedin", e.reason, partial=jobs)
         except Exception:
             job["description"] = ""
         time.sleep(1.5)

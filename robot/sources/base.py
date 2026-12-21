@@ -13,10 +13,11 @@ _BLOCK_MARKERS = ("px-captcha", "Just a moment", "cf-chl", "challenge-platform",
 
 
 class SourceBlocked(Exception):
-    def __init__(self, source: str, reason: str):
+    def __init__(self, source: str, reason: str, partial: list[dict] | None = None):
         super().__init__(f"{source}: {reason}")
         self.source = source
         self.reason = reason
+        self.partial = partial
 
 
 def check_blocked(status: int, html: str, source: str) -> None:

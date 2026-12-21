@@ -19,14 +19,23 @@ def run_sources(config: dict, fetchers: dict | None = None) -> tuple[list[dict],
             continue
         if name == "linkedin_posts" and not config.get("linkedin_cookie"):
             continue
-        try:
-            for query in config["keywords"]:
-                for job in fn(query, config["location"], config["max_per_run"]):
-                    if job["url"] not in seen:
-                        seen.add(job["url"])
-                        jobs.append(job)
-        except SourceBlocked as e:
-            errors.append(f"{name}: {e.reason}")
-        except Exception as e:
-            errors.append(f"{name}: hata ({type(e).__name__}: {e})")
+        for query in config["keywords"]:
+            try:
+                found = fn(query, config["location"], config["max_per_run"])
+            except SourceBlocked as e:
+                found = e.partial or []
+                errors.append(f"{name}: {e.reason}")
+                blocked = True
+            except Exception as e:
+                found = []
+                errors.append(f"{name}: hata ({type(e).__name__}: {e})")
+                blocked = False
+            else:
+                blocked = False
+            for job in found:
+                if job["url"] not in seen:
+                    seen.add(job["url"])
+                    jobs.append(job)
+            if blocked:
+                break
     return jobs, errors
