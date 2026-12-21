@@ -1,0 +1,36 @@
+{
+  "name": "Ahmet Yılmaz",
+  "title": "Yazılım Geliştirici",
+  "email": "ahmet.yilmaz@example.com",
+  "phone": "+90 532 000 00 00",
+  "location": "İstanbul",
+  "summary": "4 yıllık deneyime sahip, Python ve web teknolojilerinde uzmanlaşmış yazılım geliştirici. Ölçeklenebilir arka uç servisleri ve veri odaklı uygulamalar geliştirir.",
+  "skills": ["Python", "Flask", "Django", "SQL", "PostgreSQL", "REST API", "Git", "Docker", "JavaScript"],
+  "experience": [
+    {
+      "title": "Yazılım Geliştirici",
+      "company": "Örnek Teknoloji A.Ş.",
+      "start": "2022-03",
+      "end": "Devam ediyor",
+      "bullets": [
+        "Flask ve PostgreSQL ile müşteri yönetim servisleri geliştirdi.",
+        "REST API'lerin yanıt süresini %40 azalttı.",
+        "Docker ile dağıtım süreçlerini otomatikleştirdi."
+      ]
+    },
+    {
+      "title": "Junior Yazılım Geliştirici",
+      "company": "Deneme Yazılım Ltd.",
+      "start": "2020-09",
+      "end": "2022-02",
+      "bullets": [
+        "Django tabanlı iç araçların bakımını yaptı.",
+        "SQL sorgu optimizasyonu ile raporlama süresini kısalttı."
+      ]
+    }
+  ],
+  "education": [
+    {"school": "İstanbul Teknik Üniversitesi", "degree": "Bilgisayar Mühendisliği, Lisans", "year": "2020"}
+  ],
+  "languages": ["Türkçe (Ana dil)", "İngilizce (İleri)"]
+}

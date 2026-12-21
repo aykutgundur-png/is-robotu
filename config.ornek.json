@@ -1,0 +1,11 @@
+{
+  "keywords": ["python", "yazılım", "developer"],
+  "location": "İstanbul",
+  "max_per_run": 25,
+  "min_score": 20,
+  "hours_to_expire": 72,
+  "sources": {"linkedin": true, "kariyernet": true, "indeed": true, "linkedin_posts": false},
+  "linkedin_cookie": "",
+  "telegram": {"token": "", "chat_id": ""},
+  "panel_url": "http://localhost:8765"
+}
