@@ -188,6 +188,7 @@ body {
 .status { padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: .78rem; }
 .status-ok { color: var(--ok); background: rgba(52, 211, 153, .14); }
 .status-late { color: var(--danger); background: rgba(251, 113, 133, .14); }
+.status-skip { color: #cbd5e1; background: rgba(148, 163, 184, .16); }
 .muted { color: var(--muted); }
 
 .desc p { margin: 0; color: #d4dafa; font-size: .92rem; white-space: pre-line; overflow-wrap: anywhere; }
@@ -231,6 +232,8 @@ body {
 .btn-ghost:hover { background: rgba(255, 255, 255, .14); }
 .btn-outline { color: var(--magenta); background: transparent; border-color: rgba(217, 70, 239, .6); }
 .btn-outline:hover { background: rgba(217, 70, 239, .12); }
+.btn-quiet { color: #94a3b8; background: transparent; border-color: rgba(148, 163, 184, .35); }
+.btn-quiet:hover { color: #e2e8f0; background: rgba(148, 163, 184, .12); }
 .btn[disabled] { opacity: .6; cursor: wait; }
 
 .empty {

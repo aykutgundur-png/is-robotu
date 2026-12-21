@@ -74,13 +74,20 @@ class Store:
             "ORDER BY created_at DESC, id DESC", (status,)).fetchall()
         return [dict(r) for r in rows]
 
-    def mark_applied(self, job_id: int) -> bool:
+    def _decide(self, job_id: int, status: str) -> bool:
+        """Bekleyen ilani verilen duruma tasir; karar zamani applied_at'e yazilir."""
         cur = self._db.execute(
-            "UPDATE jobs SET status = 'basvuruldu', applied_at = ? "
+            "UPDATE jobs SET status = ?, applied_at = ? "
             "WHERE id = ? AND status = 'bekliyor'",
-            (_now().isoformat(), job_id))
+            (status, _now().isoformat(), job_id))
         self._db.commit()
         return cur.rowcount == 1
+
+    def mark_applied(self, job_id: int) -> bool:
+        return self._decide(job_id, "basvuruldu")
+
+    def mark_declined(self, job_id: int) -> bool:
+        return self._decide(job_id, "basvurmayacagim")
 
     def expire(self, now: datetime, hours: int = 72) -> int:
         rows = self._db.execute(

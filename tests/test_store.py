@@ -101,3 +101,23 @@ def test_indeed_same_jk_with_tracking_is_duplicate(store):
     store.add(make_job("https://tr.indeed.com/viewjob?jk=abc"))
     assert store.add(make_job("https://tr.indeed.com/viewjob?from=serp&jk=abc#x")) is False
     assert store.seen("https://tr.indeed.com/viewjob?jk=abc&from=serp") is True
+
+
+def test_mark_declined(store):
+    store.add(make_job())
+    jid = store.list("bekliyor")[0]["id"]
+    assert store.mark_declined(jid) is True
+    assert store.list("bekliyor") == []
+    declined = store.list("basvurmayacagim")[0]
+    assert declined["applied_at"] is not None
+    assert store.mark_declined(jid) is False
+    assert store.mark_applied(jid) is False
+    assert store.mark_declined(9999) is False
+
+
+def test_declined_not_expired(store):
+    store.add(make_job(created=NOW - timedelta(hours=80)))
+    jid = store.list("bekliyor")[0]["id"]
+    store.mark_declined(jid)
+    assert store.expire(NOW) == 0
+    assert store.list("basvurulmadi") == []

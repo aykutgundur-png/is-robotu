@@ -163,3 +163,39 @@ def test_pending_and_missed_sorted_by_score(env):
     add(env, job("https://x.com/mid", title="Orta Puanli", score=40.0, hours_ago=3))
     html = env["client"].get("/").get_data(as_text=True)
     assert html.index("Yuksek Puanli") < html.index("Orta Puanli") < html.index("Dusuk Puanli")
+
+
+def test_index_shows_declined_tab(env):
+    html = env["client"].get("/").get_data(as_text=True)
+    assert "Başvurmadıklarım" in html
+    assert "Başvurmayacağım" not in html  # bekleyen ilan yokken buton da yok
+    add(env, job("https://www.linkedin.com/jobs/view/5"))
+    assert "Başvurmayacağım" in env["client"].get("/").get_data(as_text=True)
+
+
+def test_decline_moves_job_to_declined(env):
+    job_id = add(env, job("https://www.linkedin.com/jobs/view/6"))
+    resp = env["client"].post(f"/api/decline/{job_id}", headers=H)
+    assert resp.status_code == 200
+    assert resp.get_json() == {"ok": True}
+    store = Store(env["db"])
+    assert store.list("bekliyor") == []
+    assert [j["id"] for j in store.list("basvurmayacagim")] == [job_id]
+    html = env["client"].get("/").get_data(as_text=True)
+    assert "Başvurulmayacak" in html
+
+    again = env["client"].post(f"/api/decline/{job_id}", headers=H)
+    assert again.status_code == 409
+
+
+def test_decline_missing_job_404(env):
+    assert env["client"].post("/api/decline/999", headers=H).status_code == 404
+
+
+def test_decline_requires_header_and_local_origin(env):
+    job_id = add(env, job("https://www.linkedin.com/jobs/view/7"))
+    assert env["client"].post(f"/api/decline/{job_id}").status_code == 403
+    resp = env["client"].post(f"/api/decline/{job_id}",
+                              headers={**H, "Origin": "https://evil.example"})
+    assert resp.status_code == 403
+    assert Store(env["db"]).list("basvurmayacagim") == []

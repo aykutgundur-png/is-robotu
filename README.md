@@ -1,6 +1,6 @@
 # İş Robotu
 
-CV'nize uygun iş ilanlarını günde 4 kez (09:00, 13:00, 17:00, 21:00) tarayan, 3 sekmeli yerel bir panelde listeleyen, her ilan için ATS uyumlu PDF CV üreten ve her taramadan sonra Telegram'dan bildirim gönderen yerel robottur. **Otomatik başvuru yapmaz**: başvuruyu siz yaparsınız, panelde "Başvurdum" ile işaretlersiniz.
+CV'nize uygun iş ilanlarını günde 4 kez (09:00, 13:00, 17:00, 21:00) tarayan, 4 sekmeli yerel bir panelde listeleyen, her ilan için ATS uyumlu PDF CV üreten ve her taramadan sonra Telegram'dan bildirim gönderen yerel robottur. **Otomatik başvuru yapmaz**: başvuruyu siz yaparsınız, panelde "Başvurdum" ile işaretlersiniz.
 
 ## Kurulum
 
@@ -55,6 +55,7 @@ Adres: http://localhost:8770 (yalnızca bu bilgisayardan erişilir).
 
 - **Başvuru Bekleyenler**: yeni ilanlar. Her ilan için başlık, açıklama, kaynak site ve **CV İndir** düğmesi (ilana göre uyarlanmış ATS uyumlu PDF) bulunur.
 - **Başvurulanlar**: **Başvurdum** düğmesine bastığınız ilanlar buraya geçer ve "başvuruldu" durumunda tutulur.
+- **Başvurmadıklarım**: bekleyen ilanda "Başvurmayacağım" butonuna bastığınız ilanlar; bekleyenlerden kalkar ve 72 saat kuralından etkilenmez.
 - **Başvurulmayanlar**: **72 saat kuralı**: bekleyen ilana 72 saat içinde başvurmazsanız otomatik olarak bu sekmeye taşınır ve bekleyenlerden kalkar.
 
 Daha önce görülen ilan (hangi durumda olursa olsun) tekrar eklenmez.

@@ -1,7 +1,7 @@
 (function () {
   "use strict";
 
-  var TABS = ["pending", "applied", "missed"];
+  var TABS = ["pending", "applied", "declined", "missed"];
   var URGENT_MS = 12 * 3600 * 1000;
 
   function panel(name) { return document.querySelector('[data-panel="' + name + '"]'); }
@@ -52,17 +52,21 @@
       " " + p(d.getHours()) + ":" + p(d.getMinutes());
   }
 
-  function moveToApplied(card) {
+  var DECISIONS = {
+    apply: { url: "/api/apply/", tab: "applied", cls: "status-ok", label: "Başvuruldu" },
+    decline: { url: "/api/decline/", tab: "declined", cls: "status-skip", label: "Başvurulmayacak" }
+  };
+
+  function moveCard(card, d) {
     var countdown = card.querySelector(".countdown");
     if (countdown) countdown.remove();
-    var applyBtn = card.querySelector(".js-apply");
-    if (applyBtn) applyBtn.remove();
+    card.querySelectorAll(".js-apply, .js-decline").forEach(function (b) { b.remove(); });
 
     var row = document.createElement("p");
     row.className = "status-row";
     var badge = document.createElement("span");
-    badge.className = "status status-ok";
-    badge.textContent = "Başvuruldu";
+    badge.className = "status " + d.cls;
+    badge.textContent = d.label;
     var date = document.createElement("span");
     date.className = "muted";
     date.textContent = formatNow();
@@ -71,32 +75,34 @@
     row.appendChild(date);
     card.querySelector(".card-meta").after(row);
 
-    var grid = panel("applied").querySelector(".grid");
+    var grid = panel(d.tab).querySelector(".grid");
     grid.insertBefore(card, grid.firstChild);
     refreshCounts();
   }
 
-  function apply(btn) {
+  function decide(btn, d) {
     var card = btn.closest(".card");
-    btn.disabled = true;
-    fetch("/api/apply/" + card.dataset.id, { method: "POST", headers: { "X-Requested-With": "IsRobotu" } })
+    var buttons = card.querySelectorAll(".js-apply, .js-decline");
+    buttons.forEach(function (b) { b.disabled = true; });
+    function enable() { buttons.forEach(function (b) { b.disabled = false; }); }
+    fetch(d.url + card.dataset.id, { method: "POST", headers: { "X-Requested-With": "IsRobotu" } })
       .then(function (resp) {
         return resp.json().then(function (data) { return { status: resp.status, data: data }; });
       })
       .then(function (res) {
         if (res.data && res.data.ok) {
-          moveToApplied(card);
+          moveCard(card, d);
         } else if (res.status === 409) {
           alert("Bu ilanın durumu değişmiş; sayfa yenileniyor.");
           location.reload();
         } else {
           alert("İlan bulunamadı.");
-          btn.disabled = false;
+          enable();
         }
       })
       .catch(function () {
         alert("Sunucuya ulaşılamadı. Panel çalışıyor mu?");
-        btn.disabled = false;
+        enable();
       });
   }
 
@@ -116,7 +122,10 @@
     }
 
     var applyBtn = e.target.closest(".js-apply");
-    if (applyBtn) apply(applyBtn);
+    if (applyBtn) { decide(applyBtn, DECISIONS.apply); return; }
+
+    var declineBtn = e.target.closest(".js-decline");
+    if (declineBtn) decide(declineBtn, DECISIONS.decline);
   });
 
   document.querySelector(".tabs").addEventListener("keydown", function (e) {

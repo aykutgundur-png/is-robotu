@@ -1,4 +1,4 @@
-"""Yerel web paneli: 3 sekmede ilanlar, başvuru işaretleme, ilana özel CV PDF."""
+"""Yerel web paneli: 4 sekmede ilanlar, başvuru işaretleme, ilana özel CV PDF."""
 import json
 import re
 import sys
@@ -83,17 +83,21 @@ def create_app(db_path=None, cv_path=None, config_path=None) -> Flask:
         store = Store(db_path)
         store.expire(datetime.now(timezone.utc), hours)
         lists = {status: [decorate(j, hours) for j in store.list(status)]
-                 for status in ("bekliyor", "basvuruldu", "basvurulmadi")}
+                 for status in ("bekliyor", "basvuruldu", "basvurmayacagim",
+                                "basvurulmadi")}
         # Bekleyen ve kacirilan ilanlar uyum puanina gore (yuksekten dusuge);
         # esit puanda store.list'in en-yeni-once sirasi korunur (stable sort).
         for status in ("bekliyor", "basvurulmadi"):
             lists[status].sort(key=lambda j: j.get("score") or 0, reverse=True)
+        # Vazgecilenler: en son karar verilen ustte.
+        lists["basvurmayacagim"].sort(key=lambda j: j.get("applied_at") or "",
+                                      reverse=True)
         return render_template("index.html", pending=lists["bekliyor"],
                                applied=lists["basvuruldu"],
+                               declined=lists["basvurmayacagim"],
                                missed=lists["basvurulmadi"], hours=hours)
 
-    @app.post("/api/apply/<int:job_id>")
-    def apply(job_id: int):
+    def decide(job_id: int, action: str):
         origin = request.headers.get("Origin")
         if origin is not None and not LOCAL_ORIGIN.match(origin):
             return jsonify(ok=False), 403
@@ -102,9 +106,17 @@ def create_app(db_path=None, cv_path=None, config_path=None) -> Flask:
         store = Store(db_path)
         if store.get(job_id) is None:
             return jsonify(ok=False), 404
-        if not store.mark_applied(job_id):
+        if not getattr(store, action)(job_id):
             return jsonify(ok=False), 409
         return jsonify(ok=True)
+
+    @app.post("/api/apply/<int:job_id>")
+    def apply(job_id: int):
+        return decide(job_id, "mark_applied")
+
+    @app.post("/api/decline/<int:job_id>")
+    def decline(job_id: int):
+        return decide(job_id, "mark_declined")
 
     @app.get("/cv/<int:job_id>.pdf")
     def cv_pdf(job_id: int):

@@ -59,6 +59,7 @@
       <div class="stats">
         <div class="stat"><span class="stat-num" data-count="pending">{{ pending|length }}</span><span class="stat-label">bekleyen</span></div>
         <div class="stat"><span class="stat-num" data-count="applied">{{ applied|length }}</span><span class="stat-label">başvurulan</span></div>
+        <div class="stat"><span class="stat-num" data-count="declined">{{ declined|length }}</span><span class="stat-label">vazgeçilen</span></div>
         <div class="stat"><span class="stat-num" data-count="missed">{{ missed|length }}</span><span class="stat-label">kaçırılan</span></div>
       </div>
     </header>
@@ -66,6 +67,7 @@
     <nav class="tabs" role="tablist" aria-label="İlan durumları">
       <button class="tab" role="tab" id="btn-pending" data-tab="pending" aria-controls="tab-pending">Başvuru Bekleyenler <span class="tab-count" data-count="pending">{{ pending|length }}</span></button>
       <button class="tab" role="tab" id="btn-applied" data-tab="applied" aria-controls="tab-applied">Başvurulanlar <span class="tab-count" data-count="applied">{{ applied|length }}</span></button>
+      <button class="tab" role="tab" id="btn-declined" data-tab="declined" aria-controls="tab-declined">Başvurmadıklarım <span class="tab-count" data-count="declined">{{ declined|length }}</span></button>
       <button class="tab" role="tab" id="btn-missed" data-tab="missed" aria-controls="tab-missed">Başvurulmayanlar <span class="tab-count" data-count="missed">{{ missed|length }}</span></button>
     </nav>
 
@@ -79,6 +81,8 @@
       <p class="card-meta">{{ job.company }}{% if job.location %} · {{ job.location }}{% endif %}</p>
       {% if mode == 'applied' %}
       <p class="status-row"><span class="status status-ok">Başvuruldu</span> <span class="muted">{{ job.applied_label }}</span></p>
+      {% elif mode == 'declined' %}
+      <p class="status-row"><span class="status status-skip">Başvurulmayacak</span> <span class="muted">{{ job.applied_label }}</span></p>
       {% elif mode == 'missed' %}
       <p class="status-row"><span class="status status-late">Süresi doldu</span> <span class="muted">Eklenme: {{ job.created_label }}</span></p>
       {% endif %}
@@ -97,6 +101,7 @@
         <a class="btn btn-ghost" href="{{ job.link }}" target="_blank" rel="noopener">İlana Git</a>
         {% if mode == 'pending' %}
         <button type="button" class="btn btn-outline js-apply">Başvurdum</button>
+        <button type="button" class="btn btn-quiet js-decline">Başvurmayacağım</button>
         {% endif %}
       </div>
     </article>
@@ -111,6 +116,11 @@
     <section class="panel" id="tab-applied" role="tabpanel" aria-labelledby="btn-applied" data-panel="applied" hidden>
       <div class="grid">{% for job in applied %}{{ card(job, 'applied') }}{% endfor %}</div>
       <p class="empty"{% if applied %} hidden{% endif %}>Henüz başvuru yapılmadı.</p>
+    </section>
+
+    <section class="panel" id="tab-declined" role="tabpanel" aria-labelledby="btn-declined" data-panel="declined" hidden>
+      <div class="grid">{% for job in declined %}{{ card(job, 'declined') }}{% endfor %}</div>
+      <p class="empty"{% if declined %} hidden{% endif %}>Vazgeçtiğin ilan yok.</p>
     </section>
 
     <section class="panel" id="tab-missed" role="tabpanel" aria-labelledby="btn-missed" data-panel="missed" hidden>
