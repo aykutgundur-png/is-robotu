@@ -1,0 +1,73 @@
+# İş Robotu
+
+CV'nize uygun iş ilanlarını günde 4 kez (09:00, 13:00, 17:00, 21:00) tarayan, 3 sekmeli yerel bir panelde listeleyen, her ilan için ATS uyumlu PDF CV üreten ve her taramadan sonra Telegram'dan bildirim gönderen yerel robottur. **Otomatik başvuru yapmaz**: başvuruyu siz yaparsınız, panelde "Başvurdum" ile işaretlersiniz.
+
+## Kurulum
+
+Python 3.12 gerekir. PowerShell'de proje klasöründe:
+
+```
+powershell -ExecutionPolicy Bypass -File kurulum.ps1
+```
+
+Betik şunları yapar: paketleri kurar, `config.json` ve `cv.json` yoksa örneklerden oluşturur, Görev Zamanlayıcı'ya `IsRobotu-Tarama` (günde 4 kez) ve `IsRobotu-Panel` (oturum açılışında) görevlerini kaydeder ve paneli hemen başlatır. Yönetici yetkisi gerekmez.
+
+Kaldırmak için: `powershell -ExecutionPolicy Bypass -File kaldir.ps1` (görevler silinir, verileriniz kalır).
+
+## cv.json
+
+Kendi bilgilerinizle doldurun (örnek: `cv.ornek.json`). Alanlar:
+
+- `name`, `title`, `email`, `phone`, `location`: kimlik ve iletişim bilgileri.
+- `summary`: kısa özet.
+- `skills`: beceri listesi (eşleştirme bu alana dayanır).
+- `experience`: `title`, `company`, `start`, `end`, `bullets` (madde listesi) içeren iş deneyimleri.
+- `education`: `school`, `degree`, `year`.
+- `languages`: bilinen diller.
+
+`cv.json` kişisel veri içerir; `.gitignore` ile git dışında tutulur.
+
+## config.json
+
+- `keywords`: aranacak anahtar kelimeler.
+- `location`: arama konumu.
+- `min_score`: bu puanın altındaki ilanlar listelenmez (varsayılan 20).
+- `max_per_run`: tarama başına en fazla yeni ilan (25).
+- `sources`: `linkedin`, `kariyernet`, `indeed`, `linkedin_posts` için açma/kapama.
+- `hours_to_expire`: bekleme süresi (72 saat).
+- `linkedin_cookie`: isteğe bağlı.
+- `telegram`: `token` ve `chat_id`.
+- `panel_url`: Telegram mesajındaki panel bağlantısı.
+
+## Telegram kurulumu
+
+1. Telegram'da **@BotFather**'ı açın, `/newbot` yazın, adımları izleyin ve verilen **token**'ı kopyalayın.
+2. Oluşturduğunuz bota Telegram'dan herhangi bir mesaj gönderin.
+3. Tarayıcıda `https://api.telegram.org/bot<TOKEN>/getUpdates` adresini açın (`<TOKEN>` yerine kendi token'ınız).
+4. Yanıttaki `chat` içindeki `id` değeri sizin `chat_id`'nizdir.
+5. `config.json` içinde `telegram.token` ve `telegram.chat_id` alanlarına yazın.
+
+Token boşsa tarama yine çalışır, sadece uyarı loglanır.
+
+## Panel
+
+Adres: http://localhost:8765 (yalnızca bu bilgisayardan erişilir).
+
+- **Başvuru Bekleyenler**: yeni ilanlar. Her ilan için başlık, açıklama, kaynak site ve **CV İndir** düğmesi (ilana göre uyarlanmış ATS uyumlu PDF) bulunur.
+- **Başvurulanlar**: **Başvurdum** düğmesine bastığınız ilanlar buraya geçer ve "başvuruldu" durumunda tutulur.
+- **Başvurulmayanlar**: **72 saat kuralı**: bekleyen ilana 72 saat içinde başvurmazsanız otomatik olarak bu sekmeye taşınır ve bekleyenlerden kalkar.
+
+Daha önce görülen ilan (hangi durumda olursa olsun) tekrar eklenmez.
+
+## Bilinen sınırlar
+
+- **Kariyer.net ve Indeed** şu anda otomatik isteklere captcha/Cloudflare ile izin vermiyor; bu kaynaklar Telegram raporunda "erişim engellendi" olarak görünür. Diğer kaynaklar çalışmaya devam eder.
+- **LinkedIn "hiring" gönderileri** giriş gerektirir ve hesap güvenliği nedeniyle bilerek otomatikleştirilmemiştir (`linkedin_posts` varsayılan kapalı).
+- LinkedIn zaman zaman istekleri sınırlayabilir (rate limit); sonraki taramada tekrar denenir.
+- Taramalar için bilgisayarın açık olması gerekir. Kapalıysa görev, bilgisayar açılınca bir kez telafi edilir (`StartWhenAvailable`).
+
+## Elle deneme
+
+```
+python tara.py
+```
