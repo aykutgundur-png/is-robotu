@@ -8,7 +8,7 @@ COLUMNS = ("id", "title", "company", "location", "description", "url",
            "source", "score", "created_at", "status", "applied_at")
 
 
-ID_PARAMS = {"jk", "currentJobId"}
+ID_PARAMS = {"jk", "currentJobId", "postKey"}
 
 
 def normalize_url(url: str) -> str:
