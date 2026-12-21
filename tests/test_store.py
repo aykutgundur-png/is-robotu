@@ -90,3 +90,14 @@ def test_list_newest_first(store):
     store.add(make_job("https://x.com/old", created=NOW - timedelta(hours=5)))
     store.add(make_job("https://x.com/new", created=NOW - timedelta(hours=1)))
     assert [j["url"] for j in store.list("bekliyor")] == ["https://x.com/new", "https://x.com/old"]
+
+
+def test_indeed_distinct_jk_both_added(store):
+    assert store.add(make_job("https://tr.indeed.com/viewjob?jk=abc")) is True
+    assert store.add(make_job("https://tr.indeed.com/viewjob?jk=def")) is True
+
+
+def test_indeed_same_jk_with_tracking_is_duplicate(store):
+    store.add(make_job("https://tr.indeed.com/viewjob?jk=abc"))
+    assert store.add(make_job("https://tr.indeed.com/viewjob?from=serp&jk=abc#x")) is False
+    assert store.seen("https://tr.indeed.com/viewjob?jk=abc&from=serp") is True

@@ -2,16 +2,21 @@
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
-from urllib.parse import urlsplit
+from urllib.parse import parse_qsl, urlencode, urlsplit
 
 COLUMNS = ("id", "title", "company", "location", "description", "url",
            "source", "score", "created_at", "status", "applied_at")
 
 
+ID_PARAMS = {"jk", "currentJobId"}
+
+
 def normalize_url(url: str) -> str:
     parts = urlsplit(url.strip())
     path = parts.path.rstrip("/")
-    return f"{parts.scheme.lower()}://{parts.netloc.lower()}{path}"
+    keep = sorted((k, v) for k, v in parse_qsl(parts.query) if k in ID_PARAMS)
+    query = f"?{urlencode(keep)}" if keep else ""
+    return f"{parts.scheme.lower()}://{parts.netloc.lower()}{path}{query}"
 
 
 def _now() -> datetime:
