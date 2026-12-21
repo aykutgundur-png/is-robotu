@@ -62,7 +62,7 @@ Daha önce görülen ilan (hangi durumda olursa olsun) tekrar eklenmez.
 ## Bilinen sınırlar
 
 - **Kariyer.net ve Indeed** şu anda otomatik isteklere captcha/Cloudflare ile izin vermiyor; bu kaynaklar Telegram raporunda "erişim engellendi" olarak görünür. Diğer kaynaklar çalışmaya devam eder.
-- **LinkedIn "hiring" gönderileri** giriş gerektirir ve hesap güvenliği nedeniyle bilerek otomatikleştirilmemiştir (`linkedin_posts` varsayılan kapalı).
+- **LinkedIn "hiring" gönderileri** ayrı çalışır: Claude uygulamasındaki "İş Robotu – LinkedIn gönderi taraması" zamanlanmış görevi her gün 09:15, 13:15, 17:15 ve 21:15'te Chrome'unuzda (Claude in Chrome) `config.json` içindeki `post_queries` aramalarını açar, `robot/sources/linkedin_posts.js` ile gönderileri okur (sadece okur) ve `gonderi_ekle.py` ile panele ekler. 7 günden eski gönderiler ve aynı ilanın tekrar paylaşımları elenir; Telegram'a ayrı özet gelir. O saatlerde Claude uygulaması ve Chrome açık, LinkedIn oturumu açık olmalıdır. Gönderinin kendi bağlantısı sayfada bulunmadığından "İlana Git" paylaşan kişinin profilini açar.
 - LinkedIn zaman zaman istekleri sınırlayabilir (rate limit); sonraki taramada tekrar denenir.
 - Taramalar için bilgisayarın açık olması gerekir. Kapalıysa görev, bilgisayar açılınca bir kez telafi edilir (`StartWhenAvailable`).
 - Zamanlanmış görevler yalnızca Windows'ta oturum açıkken çalışır; kaçırılan taramalar bir sonraki oturum açılışında telafi edilir (`StartWhenAvailable`).
