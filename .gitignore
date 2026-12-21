@@ -4,3 +4,4 @@ data/
 .pytest_cache/
 config.json
 cv.json
+*.pdf
