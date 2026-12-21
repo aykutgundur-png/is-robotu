@@ -1,0 +1,123 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>İş Robotu</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='panel.css') }}">
+</head>
+<body>
+  <svg class="waves" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="g-cyan" x1="0" x2="1">
+        <stop offset="0" stop-color="#22d3ee" stop-opacity="0"/>
+        <stop offset=".45" stop-color="#22d3ee"/>
+        <stop offset="1" stop-color="#3b82f6" stop-opacity=".2"/>
+      </linearGradient>
+      <linearGradient id="g-magenta" x1="0" x2="1">
+        <stop offset="0" stop-color="#6366f1" stop-opacity=".1"/>
+        <stop offset=".55" stop-color="#d946ef"/>
+        <stop offset="1" stop-color="#d946ef" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="g-blue" x1="0" x2="1">
+        <stop offset="0" stop-color="#3b82f6" stop-opacity="0"/>
+        <stop offset=".5" stop-color="#3b82f6"/>
+        <stop offset="1" stop-color="#22d3ee" stop-opacity="0"/>
+      </linearGradient>
+      <linearGradient id="g-ribbon" x1="0" x2="1" y1="0" y2="1">
+        <stop offset="0" stop-color="#22d3ee" stop-opacity=".18"/>
+        <stop offset="1" stop-color="#d946ef" stop-opacity=".12"/>
+      </linearGradient>
+      <filter id="glow" x="-10%" y="-50%" width="120%" height="200%">
+        <feGaussianBlur stdDeviation="6" result="b"/>
+        <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+      </filter>
+    </defs>
+    <g class="wave wave-1">
+      <path fill="url(#g-ribbon)" d="M-200 520 C 160 380 420 700 760 560 S 1300 360 1640 520 L 1640 640 C 1300 480 1060 760 760 680 S 160 520 -200 640 Z"/>
+    </g>
+    <g class="wave wave-2" filter="url(#glow)" fill="none" stroke-linecap="round">
+      <path stroke="url(#g-cyan)" stroke-width="3" d="M-200 480 C 160 340 420 660 760 520 S 1300 320 1640 480"/>
+      <path stroke="url(#g-cyan)" stroke-width="1.5" opacity=".6" d="M-200 505 C 160 365 420 685 760 545 S 1300 345 1640 505"/>
+      <path stroke="url(#g-cyan)" stroke-width="1" opacity=".35" d="M-200 530 C 160 390 420 710 760 570 S 1300 370 1640 530"/>
+    </g>
+    <g class="wave wave-3" filter="url(#glow)" fill="none" stroke-linecap="round">
+      <path stroke="url(#g-magenta)" stroke-width="3" d="M-200 640 C 200 760 520 460 860 600 S 1340 760 1640 600"/>
+      <path stroke="url(#g-magenta)" stroke-width="1.5" opacity=".55" d="M-200 665 C 200 785 520 485 860 625 S 1340 785 1640 625"/>
+    </g>
+    <g class="wave wave-4" filter="url(#glow)" fill="none" stroke-linecap="round">
+      <path stroke="url(#g-blue)" stroke-width="2" opacity=".8" d="M-200 260 C 240 160 560 380 900 260 S 1360 140 1640 260"/>
+      <path stroke="url(#g-blue)" stroke-width="1" opacity=".4" d="M-200 285 C 240 185 560 405 900 285 S 1360 165 1640 285"/>
+    </g>
+  </svg>
+
+  <main class="shell">
+    <header class="hero">
+      <p class="eyebrow">Kişisel ilan asistanı</p>
+      <h1>İş Robotu</h1>
+      <p class="subtitle">CV'ne uygun ilanlar, tek ekranda</p>
+      <div class="stats">
+        <div class="stat"><span class="stat-num" data-count="pending">{{ pending|length }}</span><span class="stat-label">bekleyen</span></div>
+        <div class="stat"><span class="stat-num" data-count="applied">{{ applied|length }}</span><span class="stat-label">başvurulan</span></div>
+        <div class="stat"><span class="stat-num" data-count="missed">{{ missed|length }}</span><span class="stat-label">kaçırılan</span></div>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="İlan durumları">
+      <button class="tab" role="tab" id="btn-pending" data-tab="pending" aria-controls="tab-pending">Başvuru Bekleyenler <span class="tab-count" data-count="pending">{{ pending|length }}</span></button>
+      <button class="tab" role="tab" id="btn-applied" data-tab="applied" aria-controls="tab-applied">Başvurulanlar <span class="tab-count" data-count="applied">{{ applied|length }}</span></button>
+      <button class="tab" role="tab" id="btn-missed" data-tab="missed" aria-controls="tab-missed">Başvurulmayanlar <span class="tab-count" data-count="missed">{{ missed|length }}</span></button>
+    </nav>
+
+    {% macro card(job, mode) %}
+    <article class="card" data-id="{{ job.id }}" data-deadline="{{ job.deadline }}">
+      <div class="card-top">
+        <span class="badge src-{{ job.source }}">{{ job.source_label }}</span>
+        <span class="score" title="CV uyum skoru">%{{ job.score_pct }}</span>
+      </div>
+      <h2 class="card-title">{{ job.title }}</h2>
+      <p class="card-meta">{{ job.company }}{% if job.location %} · {{ job.location }}{% endif %}</p>
+      {% if mode == 'applied' %}
+      <p class="status-row"><span class="status status-ok">Başvuruldu</span> <span class="muted">{{ job.applied_label }}</span></p>
+      {% elif mode == 'missed' %}
+      <p class="status-row"><span class="status status-late">Süresi doldu</span> <span class="muted">Eklenme: {{ job.created_label }}</span></p>
+      {% endif %}
+      <div class="desc">
+        <p class="desc-short">{{ job.preview }}{% if job.truncated %}…{% endif %}</p>
+        {% if job.truncated %}
+        <p class="desc-full" hidden>{{ job.description }}</p>
+        <button type="button" class="link-btn js-more">Devamını gör</button>
+        {% endif %}
+      </div>
+      {% if mode == 'pending' %}
+      <p class="countdown">Kalan süre: <span class="js-left">—</span></p>
+      {% endif %}
+      <div class="actions">
+        <a class="btn btn-primary" href="{{ url_for('cv_pdf', job_id=job.id) }}">CV İndir (PDF)</a>
+        <a class="btn btn-ghost" href="{{ job.link }}" target="_blank" rel="noopener">İlana Git</a>
+        {% if mode == 'pending' %}
+        <button type="button" class="btn btn-outline js-apply">Başvurdum</button>
+        {% endif %}
+      </div>
+    </article>
+    {% endmacro %}
+
+    <section class="panel" id="tab-pending" role="tabpanel" aria-labelledby="btn-pending" data-panel="pending">
+      <p class="hint">Bu ilanlara {{ hours }} saat içinde başvurmalısın; süre dolan ilanlar “Başvurulmayanlar” sekmesine taşınır.</p>
+      <div class="grid">{% for job in pending %}{{ card(job, 'pending') }}{% endfor %}</div>
+      <p class="empty"{% if pending %} hidden{% endif %}>Şu an başvuru bekleyen ilan yok. Bir sonraki taramada yenileri gelecek.</p>
+    </section>
+
+    <section class="panel" id="tab-applied" role="tabpanel" aria-labelledby="btn-applied" data-panel="applied" hidden>
+      <div class="grid">{% for job in applied %}{{ card(job, 'applied') }}{% endfor %}</div>
+      <p class="empty"{% if applied %} hidden{% endif %}>Henüz başvuru yapılmadı.</p>
+    </section>
+
+    <section class="panel" id="tab-missed" role="tabpanel" aria-labelledby="btn-missed" data-panel="missed" hidden>
+      <div class="grid">{% for job in missed %}{{ card(job, 'missed') }}{% endfor %}</div>
+      <p class="empty"{% if missed %} hidden{% endif %}>Süresi dolan ilan yok.</p>
+    </section>
+  </main>
+  <script src="{{ url_for('static', filename='panel.js') }}"></script>
+</body>
+</html>
