@@ -74,3 +74,9 @@ def test_render_pdf_skips_empty_parts(monkeypatch):
     assert "Geliştirici" in lines and "Ege" in lines and "2020" in lines
     assert not any(l.endswith(" - ") or l.endswith(", ") or l.startswith(" - ") for l in lines)
     assert "ÖZET" not in lines
+
+
+def test_render_pdf_includes_certifications_and_projects():
+    base = {"name": "Ad Soyad", "skills": ["SQL"]}
+    extra = dict(base, certifications=["ISTQB Certified Tester"], projects=["Online Sipariş Projesi"])
+    assert len(render_pdf(extra)) > len(render_pdf(base))

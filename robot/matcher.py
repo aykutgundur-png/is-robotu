@@ -9,6 +9,7 @@ STOPWORDS = {
 
 TITLE_WEIGHT = 2
 DESC_WEIGHT = 1
+MAX_TERMS_FOR_SCORE = 8  # uzun beceri listeleri skoru ezmesin: payda en fazla 8 terim
 SUFFIX_MIN_LEN = 5  # bu uzunluktan uzun terimlerde ek almis kelimeler de eslesir
 
 
@@ -49,4 +50,4 @@ def score(job: dict, cv: dict, keywords: list[str]) -> float:
             total += TITLE_WEIGHT
         elif _contains(desc, term):
             total += DESC_WEIGHT
-    return round(min(100.0, max(0.0, total / (TITLE_WEIGHT * len(terms)) * 100)), 1)
+    return round(min(100.0, max(0.0, total / (TITLE_WEIGHT * min(len(terms), MAX_TERMS_FOR_SCORE)) * 100)), 1)

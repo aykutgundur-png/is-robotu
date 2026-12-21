@@ -95,6 +95,13 @@ def render_pdf(tailored: dict) -> bytes:
                 ed.get("year")) if x)
             if text:
                 line(text)
+    if tailored.get("certifications"):
+        heading("SERTİFİKALAR")
+        for c in tailored["certifications"]:
+            line(f"- {c}")
+    if tailored.get("projects"):
+        heading("PROJELER")
+        line(", ".join(tailored["projects"]))
     if tailored.get("languages"):
         heading("DİLLER")
         line(", ".join(tailored["languages"]))

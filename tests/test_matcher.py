@@ -51,3 +51,12 @@ def test_turkish_capital_i_matches():
 
 def test_empty_terms():
     assert score(job("x", "y"), {"skills": []}, []) == 0.0
+
+
+def test_long_skill_list_does_not_crush_score():
+    # 60 beceri olan bir CV'de, basligi tam uyan ilan esigi (10) gecmeli
+    cv = {"skills": ["İş Analizi"] + [f"beceri{i}" for i in range(59)]}
+    job = {"title": "Kıdemli İş Analizi Uzmanı", "description": ""}
+    assert score(job, cv, []) >= 10
+    unrelated = {"title": "Aşçı", "description": "Mutfakta yemek hazırlama"}
+    assert score(unrelated, cv, []) == 0
