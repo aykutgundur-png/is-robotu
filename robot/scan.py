@@ -3,6 +3,7 @@ from datetime import datetime, timezone
 
 from .matcher import score as match_score
 from .sources import run_sources
+from .titles import on_target
 
 
 def run_scan(config: dict, cv: dict, store, now: datetime | None = None,
@@ -16,7 +17,8 @@ def run_scan(config: dict, cv: dict, store, now: datetime | None = None,
         if store.seen(j["url"]):
             continue
         s = match_score(j, cv, config.get("keywords", []))
-        if s >= config.get("min_score", 20):
+        # Başlığı aranan role uyan ilan, açıklaması çekilemediği için düşük puan alsa da elenmez.
+        if s >= config.get("min_score", 20) or (config.get("title_terms") and on_target(j, config)):
             scored.append((s, j))
     scored.sort(key=lambda p: p[0], reverse=True)
 

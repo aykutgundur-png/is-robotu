@@ -103,8 +103,10 @@ def test_run_scan_passes_store_seen_to_fetchers(tmp_path):
     def f(q, loc, n, seen=None):
         got["seen"] = seen
         return []
+
+    store.add(job(1))
     run_scan(make_config(), CV, store, now=NOW, fetchers={"linkedin": f})
-    assert got["seen"] == store.seen
+    assert got["seen"](job(1)["url"]) and not got["seen"](job(2)["url"])
 
 
 def test_run_scan_missing_config_keys_safe(tmp_path):
@@ -122,3 +124,10 @@ def test_sample_cv_note():
     assert is_sample_cv({"name": "A"}, {"name": "A"})
     assert not is_sample_cv({"name": "B"}, {"name": "A"})
     assert not is_sample_cv({}, {"name": "A"})
+
+
+def test_target_title_without_description_is_kept(tmp_path):
+    store = Store(tmp_path / "a.db")
+    cfg = make_config(title_terms=["process architect"])
+    s = run_scan(cfg, CV, store, now=NOW, fetchers=fetcher([job(1, desc="", title="Process Architect")]))
+    assert s["new"] == 1

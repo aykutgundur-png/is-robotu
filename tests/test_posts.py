@@ -75,3 +75,25 @@ def test_same_title_from_different_recruiters_is_duplicate(tmp_path):
              "iş analizi ve yazılım test süreçlerinde deneyimli adaylar.", name="Selin",
              profile="https://www.linkedin.com/in/selin/")
     assert import_posts([a, b], CFG, CV, store, NOW)["new"] == 1
+
+
+def test_repost_of_declined_post_is_not_added_again(tmp_path):
+    store = Store(tmp_path / "jobs.db")
+    import_posts([post(VEN)], CFG, CV, store, NOW)
+    store.mark_declined(store.list("bekliyor")[0]["id"])
+    again = post("Merhaba, " + VEN, name="Ece", profile="https://www.linkedin.com/in/ece/")
+    assert import_posts([again], CFG, CV, store, NOW)["new"] == 0
+
+
+def test_company_page_header_gives_age_and_is_stripped(tmp_path):
+    head = "Faaliyet akışı gönderisi ÖRNEK A.Ş. · ÖRNEK A.Ş. adlı sayfayı takip edin Takip Et {} "
+    store = Store(tmp_path / "jobs.db")
+    assert import_posts([post(head.format("3 hafta") + VEN, days=-1)], CFG, CV, store, NOW)["new"] == 0
+    assert import_posts([post(head.format("2 gün") + VEN, days=-1)], CFG, CV, store, NOW)["new"] == 1
+    assert store.list("bekliyor")[0]["title"].startswith("Kıdemli İş Analisti")
+
+
+def test_excluded_title_is_skipped(tmp_path):
+    store = Store(tmp_path / "jobs.db")
+    cfg = {**CFG, "exclude_titles": ["stajyeri"]}
+    assert import_posts([post("İş Analisti Stajyeri arıyoruz! SQL, UAT")], cfg, CV, store, NOW)["new"] == 0

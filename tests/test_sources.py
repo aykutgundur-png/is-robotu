@@ -3,7 +3,7 @@ from pathlib import Path
 import pytest
 
 from robot.sources import run_sources
-from robot.sources.base import SourceBlocked, check_blocked
+from robot.sources.base import RateLimited, SourceBlocked, check_blocked
 from robot.sources.linkedin import parse_detail, parse_search
 
 FX = Path(__file__).parent / "fixtures"
@@ -175,7 +175,7 @@ def test_run_sources_keeps_partial_and_keyword_semantics():
     assert len(errors) == 2 and errors[0].startswith("linkedin: erişim")
 
 
-def test_linkedin_search_url_last_24h_newest_first(monkeypatch):
+def test_linkedin_searches_newest_then_most_relevant(monkeypatch):
     urls = []
 
     def handler(url, timeout=20):
@@ -185,6 +185,7 @@ def test_linkedin_search_url_last_24h_newest_first(monkeypatch):
     li = _patch_linkedin(monkeypatch, handler)
     li.fetch("python", "x", 5)
     assert "f_TPR=r86400" in urls[0] and "sortBy=DD" in urls[0]
+    assert "f_TPR=r604800" in urls[1] and "sortBy=R" in urls[1]
 
 
 def test_linkedin_fetch_skips_seen_before_detail_and_counts_unseen(monkeypatch):
@@ -205,7 +206,7 @@ def test_linkedin_fetch_skips_seen_before_detail_and_counts_unseen(monkeypatch):
     assert detail_ids == ["16", "17", "18"]
 
 
-def test_linkedin_fetch_stops_after_ten_pages(monkeypatch):
+def test_linkedin_fetch_page_budget(monkeypatch):
     pages = []
 
     def handler(url, timeout=20):
@@ -217,7 +218,7 @@ def test_linkedin_fetch_stops_after_ten_pages(monkeypatch):
 
     li = _patch_linkedin(monkeypatch, handler)
     jobs = li.fetch("python", "x", 5, seen=lambda u: True)
-    assert jobs == [] and len(pages) == 10
+    assert jobs == [] and pages == [0, 10, 0, 10, 20]
 
 
 def test_run_sources_passes_seen_only_to_fetchers_accepting_it():
@@ -232,9 +233,9 @@ def test_run_sources_passes_seen_only_to_fetchers_accepting_it():
     def ind(q, loc, limit):
         return []
 
-    marker = lambda u: False  # noqa: E731
+    marker = lambda u: u == "https://eski"  # noqa: E731
     run_sources(cfg, fetchers={"linkedin": li, "indeed": ind}, seen=marker)
-    assert got["seen"] is marker
+    assert got["seen"]("https://eski") and not got["seen"]("https://yeni")
 
 
 def test_kariyernet_parse_search_real_fixture():
@@ -245,3 +246,70 @@ def test_kariyernet_parse_search_real_fixture():
         assert "Tam zamanlı" not in j["title"] and " gün" not in j["title"]
     assert sum(bool(j["company"]) for j in jobs) >= len(jobs) * 0.8
     assert sum(bool(j["location"]) for j in jobs) >= len(jobs) * 0.8
+
+
+def test_linkedin_retries_after_rate_limit(monkeypatch):
+    calls = []
+
+    def handler(url, timeout=20):
+        calls.append(url)
+        if len(calls) == 1:
+            return 429, ""
+        if "seeMoreJobPostings" in url:
+            return 200, _card(1)
+        return 200, '<div class="show-more-less-html__markup">D</div>'
+
+    li = _patch_linkedin(monkeypatch, handler)
+    jobs = li.fetch("python", "x", 5)
+    assert [j["description"] for j in jobs] == ["D"] and calls[0] == calls[1]
+
+
+def test_linkedin_unwanted_titles_cost_no_detail_request(monkeypatch):
+    details = []
+
+    def handler(url, timeout=20):
+        if "seeMoreJobPostings" in url:
+            return 200, _card(1) + _card(2)
+        details.append(url)
+        return 200, ""
+
+    li = _patch_linkedin(monkeypatch, handler)
+    jobs = li.fetch("python", "x", 5, want=lambda j: j["title"] == "Job 2")
+    assert [j["title"] for j in jobs] == ["Job 2"] and len(details) == 1
+
+
+def _limited_run(monkeypatch, fn):
+    import robot.sources as src
+    monkeypatch.setattr(src.time, "sleep", lambda s: None)
+    cfg = {"keywords": ["a", "b", "c", "d", "e"], "location": "", "max_per_run": 5,
+           "sources": {"linkedin": True}}
+    return run_sources(cfg, fetchers={"linkedin": fn})
+
+
+def test_rate_limit_on_one_query_does_not_stop_the_source(monkeypatch):
+    def li(q, loc, limit):
+        if q == "a":
+            raise RateLimited("linkedin", "istek sınırı (HTTP 429)")
+        return [_job(f"https://l/{q}", "linkedin")]
+
+    jobs, errors = _limited_run(monkeypatch, li)
+    assert len(jobs) == 4
+    assert errors == ["linkedin: istek sınırı (HTTP 429), eksik taranan sorgular: a"]
+
+
+def test_repeated_rate_limit_gives_up(monkeypatch):
+    calls = []
+
+    def li(q, loc, limit):
+        calls.append(q)
+        raise RateLimited("linkedin", "istek sınırı (HTTP 429)")
+
+    jobs, errors = _limited_run(monkeypatch, li)
+    assert calls == ["a", "b", "c"] and len(errors) == 1 and "bırakıldı" in errors[0]
+
+
+def test_kariyernet_keeps_only_searched_city():
+    from robot.sources.kariyernet import in_city
+    for place, ok in (("İstanbul(Avr.)", True), ("Ankara, İstanbul(Asya)", True), ("", True),
+                      ("Uzaktan", True), ("Denizli", False), ("Bursa", False)):
+        assert in_city({"location": place}, "Istanbul, Türkiye") is ok, place

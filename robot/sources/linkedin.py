@@ -6,10 +6,10 @@ from urllib.parse import quote_plus
 
 from bs4 import BeautifulSoup
 
-from .base import SourceBlocked, check_blocked, http_get
+from .base import RateLimited, SourceBlocked, check_blocked, http_get
 
 SEARCH = ("https://www.linkedin.com/jobs-guest/jobs/api/seeMoreJobPostings/search"
-          "?keywords={q}&location={loc}&start={start}&f_TPR=r86400&sortBy=DD")
+          "?keywords={q}&location={loc}&start={start}&f_TPR={window}&sortBy={sort}")
 DETAIL = "https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/{id}"
 
 
@@ -41,45 +41,72 @@ def parse_detail(html: str) -> str:
     return node.get_text("\n", strip=True) if node else ""
 
 
-MAX_PAGES = 10
+# Her sorgu iki kez aranır: son 24 saatin en yenileri ve son 7 günün en alakalıları.
+# Yalnızca "en yeni" sıralaması, yoğun günlerde uygun ilanları alt sayfalara gömüyor.
+PASSES = (("r86400", "DD", 2), ("r604800", "R", 3))  # (zaman aralığı, sıralama, sayfa)
+DELAY = 3
+BACKOFF = (10, 30)  # 429 gelince beklenecek saniyeler; sonra vazgeçilir
+
+
+def _get(url: str) -> str:
+    for wait in (*BACKOFF, None):
+        status, html = http_get(url)
+        try:
+            check_blocked(status, html, "linkedin")
+            return html
+        except RateLimited:
+            if wait is None:
+                raise
+            time.sleep(wait)
+
+
+def _job_id(job: dict) -> str:
+    return job["url"].rstrip("/").rsplit("/", 1)[-1]
 
 
 def fetch(query: str, location: str, limit: int,
-          seen: Callable[[str], bool] | None = None) -> list[dict]:
+          seen: Callable[[str], bool] | None = None,
+          want: Callable[[dict], bool] | None = None) -> list[dict]:
     jobs: list[dict] = []
     urls: set[str] = set()
-    start = 0
-    pages = 0
-    while len(jobs) < limit and pages < MAX_PAGES:
-        try:
-            status, html = http_get(SEARCH.format(q=quote_plus(query), loc=quote_plus(location), start=start))
-            check_blocked(status, html, "linkedin")
-        except Exception as e:
-            if not jobs:
-                raise
-            reason = e.reason if isinstance(e, SourceBlocked) else f"hata ({type(e).__name__}: {e})"
-            raise SourceBlocked("linkedin", reason, partial=jobs[:limit])
-        page = parse_search(html)
-        if not page:
-            break
-        pages += 1
-        for job in page:
-            if job["url"] in urls or (seen is not None and seen(job["url"])):
-                continue
-            urls.add(job["url"])
-            jobs.append(job)
-        start += 10
-        time.sleep(3)
+    problem: SourceBlocked | None = None
+    for window, sort, pages in PASSES:
+        for page_no in range(pages):
+            if len(jobs) >= limit or problem:
+                break
+            try:
+                page = parse_search(_get(SEARCH.format(
+                    q=quote_plus(query), loc=quote_plus(location), start=page_no * 10,
+                    window=window, sort=sort)))
+            except SourceBlocked as e:
+                problem = e
+                break
+            except Exception as e:
+                if not jobs:
+                    raise
+                problem = SourceBlocked("linkedin", f"hata ({type(e).__name__}: {e})")
+                break
+            time.sleep(DELAY)
+            if not page:
+                break
+            for job in page:
+                if job["url"] in urls:
+                    continue
+                urls.add(job["url"])
+                if (seen is None or not seen(job["url"])) and (want is None or want(job)):
+                    jobs.append(job)
     jobs = jobs[:limit]
-    for job in jobs:
-        job_id = job["url"].rstrip("/").rsplit("/", 1)[-1]
-        try:
-            status, html = http_get(DETAIL.format(id=job_id))
-            check_blocked(status, html, "linkedin")
-            job["description"] = parse_detail(html)
-        except SourceBlocked as e:
-            raise SourceBlocked("linkedin", e.reason, partial=jobs)
-        except Exception:
-            job["description"] = ""
-        time.sleep(3)
+    if problem is None:
+        for job in jobs:
+            try:
+                job["description"] = parse_detail(_get(DETAIL.format(id=_job_id(job))))
+            except SourceBlocked as e:
+                problem = e  # ilanlar açıklamasız da olsa kaybolmasın
+                break
+            except Exception:
+                job["description"] = ""
+            time.sleep(DELAY)
+    if problem is not None:
+        problem.partial = jobs or None
+        raise problem
     return jobs

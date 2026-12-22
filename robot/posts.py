@@ -8,6 +8,7 @@ import re
 from datetime import datetime
 
 from .matcher import normalize, score
+from .titles import excluded
 
 MAX_DAYS = 7
 SIMILARITY = 0.6
@@ -19,6 +20,23 @@ TITLE_PRIORITY = (
 )
 HEADLINE_WORDS = {"recruitment", "recruiter", "hr", "human", "resources", "talent", "acquisition",
                   "insan", "kaynakları", "merhaba", "it", "tech"}
+
+
+# Şirket sayfası gönderilerinde metnin başında kalan arayüz yazısı; yaş bilgisi de burada.
+PAGE_HEADER = re.compile(r"^.{0,200}?Takip Et\s+(\d+)\s?(dakika|saat|gün|hafta|ay|yıl)\s+")
+UNIT_DAYS = {"dakika": 0, "saat": 0, "gün": 1, "hafta": 7, "ay": 30, "yıl": 365}
+
+
+def clean_post(post: dict) -> dict:
+    """Metnin başındaki arayüz yazısını atar; yaş okunamamışsa oradan alır."""
+    text = post.get("text") or ""
+    m = PAGE_HEADER.match(text)
+    if not m:
+        return post
+    days = post.get("days", -1)
+    if days is None or days < 0:
+        days = int(m[1]) * UNIT_DAYS[m[2]]
+    return {**post, "text": text[m.end():], "days": days}
 
 
 def _tokens(text: str) -> set[str]:
@@ -70,20 +88,23 @@ def post_to_job(post: dict) -> dict:
 
 def import_posts(posts: list[dict], config: dict, cv: dict, store, now: datetime) -> dict:
     """Uygun gönderileri ekler. Dönüş: {new, skipped, top}."""
-    old = [j for status in ("bekliyor", "basvuruldu", "basvurulmadi")
+    old = [j for status in ("bekliyor", "basvuruldu", "basvurmayacagim", "basvurulmadi")
            for j in store.list(status) if j["source"] == "linkedin_posts"]
     recent = [j["description"] for j in old]
     titles = {normalize(j["title"]) for j in old}
     keywords = config.get("keywords", [])
     min_score = config.get("min_score", 10)
     added, skipped = [], 0
-    for post in posts:
+    for post in map(clean_post, posts):
         days = post.get("days", -1)
         if days is not None and days > MAX_DAYS:
             skipped += 1
             continue
         job = post_to_job(post)
         title_key = normalize(job["title"])
+        if excluded(job["title"], config):
+            skipped += 1
+            continue
         if (store.seen(job["url"]) or title_key in titles
                 or any(similar(job["description"], t) for t in recent)):
             skipped += 1

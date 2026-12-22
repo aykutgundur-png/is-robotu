@@ -20,9 +20,15 @@ class SourceBlocked(Exception):
         self.partial = partial
 
 
+class RateLimited(SourceBlocked):
+    """Geçici istek sınırı (HTTP 429): sonraki sorgu yine denenebilir."""
+
+
 def check_blocked(status: int, html: str, source: str) -> None:
     """Site bot korumasi/engel dondurduyse SourceBlocked firlatir."""
-    if status in (403, 429):
+    if status == 429:
+        raise RateLimited(source, "istek sınırı (HTTP 429)")
+    if status == 403:
         raise SourceBlocked(source, f"erişim engellendi (HTTP {status})")
     if any(m in html for m in _BLOCK_MARKERS):
         raise SourceBlocked(source, "erişim engellendi (bot koruması)")

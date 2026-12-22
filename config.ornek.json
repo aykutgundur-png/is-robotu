@@ -22,5 +22,11 @@
   "panel_url": "http://localhost:8770",
   "post_queries": [
     "python developer arıyoruz"
-  ]
+  ],
+  "title_terms": [],
+  "exclude_titles": [
+    "stajyer",
+    "intern"
+  ],
+  "exclude_locations": []
 }

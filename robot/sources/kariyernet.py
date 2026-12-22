@@ -3,6 +3,7 @@ from urllib.parse import quote_plus, urljoin
 
 from bs4 import BeautifulSoup
 
+from ..titles import _tokens
 from .base import check_blocked, http_get
 
 
@@ -24,7 +25,17 @@ def parse_search(html: str) -> list[dict]:
     return jobs
 
 
-def fetch(query: str, location: str, limit: int, seen=None) -> list[dict]:
+def in_city(job: dict, location: str) -> bool:
+    """Site tüm Türkiye'yi döndürüyor; aranan şehir (ya da uzaktan) dışındakileri ele."""
+    city = " ".join(_tokens(location.split(",")[0]))
+    place = " ".join(_tokens(job.get("location", "")))
+    return (not city or city == "türkiye" or not place or city in place
+            or "uzaktan" in place or "il daha" in place)
+
+
+def fetch(query: str, location: str, limit: int, seen=None, want=None) -> list[dict]:
     status, html = http_get(f"https://www.kariyer.net/is-ilanlari?kw={quote_plus(query)}")
     check_blocked(status, html, "kariyernet")
-    return parse_search(html)[:limit]
+    jobs = [j for j in parse_search(html) if in_city(j, location)
+            and (seen is None or not seen(j["url"])) and (want is None or want(j))]
+    return jobs[:limit]
