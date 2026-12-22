@@ -22,6 +22,18 @@ HEADLINE_WORDS = {"recruitment", "recruiter", "hr", "human", "resources", "talen
                   "insan", "kaynakları", "merhaba", "it", "tech"}
 
 
+# İşveren gönderisi mi? Kalıplar _fold() uygulanmış metinde aranır (küçük harf, ı -> i).
+SEEKING = re.compile(
+    r"\bopen ?to ?work\b|\bopen to (?:new )?(?:job |career )?opportunit"
+    r"|\b(?:looking for|seeking) (?:my next|a (?:new )?job|new (?:job |career )?opportunit)"
+    r"|\bnew chapter in my career\b"
+    r"|\bfirsat\w* (?:aramakta|ariyorum|aramaya|acik)"
+    r"|\biş (?:aramakta|ariyorum|arayişinda)")
+HIRING = re.compile(
+    r"\bariyor|\barayiş|\baramakta|\baraniyor|\baranmakta|\baliyoruz\b|\bbaşvur|\bişe alim"
+    r"|\biş ilan|\bpozisyon|\bkariyer firsat|\bhiring\b|\blooking for\b|\bapply\b|\bjoin (?:us|our)\b"
+    r"|\bvacanc|\bopen (?:role|position)")
+
 # Şirket sayfası gönderilerinde metnin başında kalan arayüz yazısı; yaş bilgisi de burada.
 PAGE_HEADER = re.compile(r"^.{0,200}?Takip Et\s+(\d+)\s?(dakika|saat|gün|hafta|ay|yıl)\s+")
 UNIT_DAYS = {"dakika": 0, "saat": 0, "gün": 1, "hafta": 7, "ay": 30, "yıl": 365}
@@ -37,6 +49,17 @@ def clean_post(post: dict) -> dict:
     if days is None or days < 0:
         days = int(m[1]) * UNIT_DAYS[m[2]]
     return {**post, "text": text[m.end():], "days": days}
+
+
+def _fold(text: str) -> str:
+    # "HIRING"/"I" Türkçe küçültmede ı olur; i/ı farkını yok say
+    return normalize(text).replace("ı", "i").replace("ğ", "g").replace("ç", "c")
+
+
+def is_hiring(text: str) -> bool:
+    """İşveren ilanı mı? İş arayanların ve ilan içermeyen gönderilerin hepsi elenir."""
+    folded = _fold(text)
+    return bool(HIRING.search(folded)) and not SEEKING.search(folded)
 
 
 def _tokens(text: str) -> set[str]:
@@ -58,7 +81,9 @@ def _clean_title(sentence: str) -> str:
     while len(words) > 3 and normalize(words[0]) in HEADLINE_WORDS:
         words.pop(0)
     s = " ".join(words)
-    if len(s) > 90:
+    if len(s) > 90 and normalize(s).endswith(TITLE_PRIORITY[0]):
+        s = "…" + s[-90:].split(" ", 1)[-1]          # "... yeni bir İş Analisti arıyoruz": rol sonda
+    elif len(s) > 90:
         s = s[:90].rsplit(" ", 1)[0] + "…"
     return s
 
@@ -88,8 +113,11 @@ def post_to_job(post: dict) -> dict:
 
 def import_posts(posts: list[dict], config: dict, cv: dict, store, now: datetime) -> dict:
     """Uygun gönderileri ekler. Dönüş: {new, skipped, top}."""
-    old = [j for status in ("bekliyor", "basvuruldu", "basvurmayacagim", "basvurulmadi")
-           for j in store.list(status) if j["source"] == "linkedin_posts"]
+    known = [j for status in ("bekliyor", "basvuruldu", "basvurmayacagim", "basvurulmadi")
+             for j in store.list(status)]
+    old = [j for j in known if j["source"] == "linkedin_posts"]
+    listings = [(normalize(j["title"]), normalize(j["company"])) for j in known
+                if j["source"] != "linkedin_posts" and j["title"] and j["company"]]
     recent = [j["description"] for j in old]
     titles = {normalize(j["title"]) for j in old}
     keywords = config.get("keywords", [])
@@ -100,6 +128,9 @@ def import_posts(posts: list[dict], config: dict, cv: dict, store, now: datetime
         if days is not None and days > MAX_DAYS:
             skipped += 1
             continue
+        if not is_hiring(post.get("text") or ""):
+            skipped += 1
+            continue
         job = post_to_job(post)
         title_key = normalize(job["title"])
         if excluded(job["title"], config):
@@ -108,6 +139,10 @@ def import_posts(posts: list[dict], config: dict, cv: dict, store, now: datetime
         if (store.seen(job["url"]) or title_key in titles
                 or any(similar(job["description"], t) for t in recent)):
             skipped += 1
+            continue
+        body = f" {normalize(job['description'])} "
+        if any(f" {t} " in body and f" {c} " in body for t, c in listings):
+            skipped += 1                             # aynı ilan iş ilanı olarak zaten panelde
             continue
         job["score"] = score(job, cv, keywords)
         if job["score"] < min_score:

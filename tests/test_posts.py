@@ -97,3 +97,55 @@ def test_excluded_title_is_skipped(tmp_path):
     store = Store(tmp_path / "jobs.db")
     cfg = {**CFG, "exclude_titles": ["stajyeri"]}
     assert import_posts([post("İş Analisti Stajyeri arıyoruz! SQL, UAT")], cfg, CV, store, NOW)["new"] == 0
+
+
+def test_job_seekers_are_not_hiring_posts(tmp_path):
+    store = Store(tmp_path / "jobs.db")
+    seekers = [
+        "Arkadaşım yeni kariyer fırsatları aramaktadır. 4 yıl İş Analisti olarak UAT, SQL ve iş analizi yaptı.",
+        "Arkadaşım Kıdemli İş Analisti pozisyonlarında yeni kariyer fırsatlarına açıktır. UAT, SQL, iş analizi.",
+        "İş Analisti olarak yeni iş arıyorum, UAT ve SQL biliyorum. Önerilerinizi bekliyorum.",
+        "Dear network, I am excited to begin a new chapter in my career! İş Analisti, SQL, UAT, ERP.",
+        "I'M OPEN TO NEW OPPORTUNITIES in Istanbul! İş Analisti, SQL, UAT, ERP.",
+        "We are hiring! Here's a new #opentowork talent post. İş Analisti, SQL, UAT, ERP.",
+    ]
+    for i, text in enumerate(seekers):
+        p = post(text, profile=f"https://www.linkedin.com/in/aday-{i}/")
+        assert import_posts([p], CFG, CV, store, NOW)["new"] == 0, text
+
+
+def test_post_without_hiring_words_is_skipped(tmp_path):
+    store = Store(tmp_path / "jobs.db")
+    p = post("İş Analisti olmak üzerine notlar: UAT, SQL, ERP ve iş analizi neden önemli?")
+    assert import_posts([p], CFG, CV, store, NOW)["new"] == 0
+
+
+def test_employer_wordings_are_hiring_posts(tmp_path):
+    employers = [
+        "Şirketimiz İş Analisti aramaktadır. SQL, UAT.",
+        "Kıdemli İş Analisti pozisyonu için aday arayışı bulunmaktadır. SQL, UAT.",
+        "WE'RE HIRING: İş Analisti. SQL, UAT, ERP.",
+        "Yeni kariyer fırsatları arıyorsanız ekibimize İş Analisti arıyoruz! SQL, UAT.",
+        "Ekibime İş Analisti arıyorum. SQL, UAT.",
+    ]
+    for i, text in enumerate(employers):
+        store = Store(tmp_path / f"jobs{i}.db")
+        assert import_posts([post(text)], CFG, CV, store, NOW)["new"] == 1, text
+
+
+def test_long_title_keeps_the_role_at_the_end():
+    text = ("Director of Digital Assets @ Örnek Teknoloji | Technology Leadership Kripto ve blockchain "
+            "teknolojileri üzerine çalışan ekibimize yeni bir İş Analisti arıyoruz. #Hiring")
+    title = post_to_job(post(text))["title"]
+    assert title.endswith("İş Analisti arıyoruz") and len(title) <= 91
+
+
+def test_post_about_a_listing_already_in_panel_is_skipped(tmp_path):
+    store = Store(tmp_path / "jobs.db")
+    store.add({"title": "İş Analisti – Kredi Sistemleri", "company": "Örnek Teknoloji", "location": "",
+               "description": "", "url": "https://www.linkedin.com/jobs/view/1", "source": "linkedin",
+               "score": 20, "created_at": NOW.isoformat()})
+    same = "İş Analisti arıyoruz! SQL, UAT. İş Analisti – Kredi Sistemleri Örnek Teknoloji İstanbul"
+    other = "İş Analisti arıyoruz! SQL, UAT. İş Analisti – Kredi Sistemleri Başka Şirket İstanbul"
+    assert import_posts([post(same)], CFG, CV, store, NOW)["new"] == 0
+    assert import_posts([post(other)], CFG, CV, store, NOW)["new"] == 1
