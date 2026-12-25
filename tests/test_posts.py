@@ -108,6 +108,10 @@ def test_job_seekers_are_not_hiring_posts(tmp_path):
         "Dear network, I am excited to begin a new chapter in my career! İş Analisti, SQL, UAT, ERP.",
         "I'M OPEN TO NEW OPPORTUNITIES in Istanbul! İş Analisti, SQL, UAT, ERP.",
         "We are hiring! Here's a new #opentowork talent post. İş Analisti, SQL, UAT, ERP.",
+        "📌 İlgilendiğim Pozisyonlar: İş Analisti, Veri Analisti. SQL, UAT, ERP.",
+        "Bilgisayar Mühendisliğinden mezun oldum. İş Analisti pozisyonu için SQL, UAT, ERP öğrendim.",
+        "İş Analisti pozisyonlarında yeni fırsatlara açığım. SQL, UAT, ERP.",
+        "İş Analisti olarak UAT ve SQL projelerinde görev aldım, uygun pozisyonlar için özgeçmişim ektedir.",
     ]
     for i, text in enumerate(seekers):
         p = post(text, profile=f"https://www.linkedin.com/in/aday-{i}/")
@@ -127,6 +131,7 @@ def test_employer_wordings_are_hiring_posts(tmp_path):
         "WE'RE HIRING: İş Analisti. SQL, UAT, ERP.",
         "Yeni kariyer fırsatları arıyorsanız ekibimize İş Analisti arıyoruz! SQL, UAT.",
         "Ekibime İş Analisti arıyorum. SQL, UAT.",
+        "İlgilendiğiniz pozisyon için başvurun: İş Analisti, mezun olmuş adaylar. SQL, UAT, ERP.",
     ]
     for i, text in enumerate(employers):
         store = Store(tmp_path / f"jobs{i}.db")

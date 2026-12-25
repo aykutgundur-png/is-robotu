@@ -27,8 +27,10 @@ SEEKING = re.compile(
     r"\bopen ?to ?work\b|\bopen to (?:new )?(?:job |career )?opportunit"
     r"|\b(?:looking for|seeking) (?:my next|a (?:new )?job|new (?:job |career )?opportunit)"
     r"|\bnew chapter in my career\b"
-    r"|\bfirsat\w* (?:aramakta|ariyorum|aramaya|acik)"
-    r"|\biş (?:aramakta|ariyorum|arayişinda)")
+    r"|\bfirsat\w* (?:aramakta|ariyorum|aramaya|aci[kg])"
+    r"|\biş (?:aramakta|ariyorum|arayişinda)"
+    # birinci tekil şahıs: aday kendini tanıtıyor
+    r"|\b(?:ilgilendigim|hedefledigim|mezun oldum|mezunuyum|görev aldim|özgecmişim)\b")
 HIRING = re.compile(
     r"\bariyor|\barayiş|\baramakta|\baraniyor|\baranmakta|\baliyoruz\b|\bbaşvur|\bişe alim"
     r"|\biş ilan|\bpozisyon|\bkariyer firsat|\bhiring\b|\blooking for\b|\bapply\b|\bjoin (?:us|our)\b"
